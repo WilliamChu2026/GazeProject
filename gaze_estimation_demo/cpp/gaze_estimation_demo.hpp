@@ -22,6 +22,7 @@ static const char face_detection_model_message[] = "Required. Path to an .xml fi
 static const char head_pose_model_message[] = "Required. Path to an .xml file with a trained Head Pose Estimation model.";
 static const char facial_landmarks_model_message[] = "Required. Path to an .xml file with a trained Facial Landmarks Estimation model.";
 static const char eye_state_model_message[] = "Required. Path to an .xml file with a trained Open/Closed Eye Estimation model.";
+static const char object_detect_model_message[] = "Required. Path to an .xml file with a trained object detection model.";
 static const char target_device_message[] = "Optional. Target device for Gaze Estimation network (the list of available devices is shown below). "
                                             "Use \"-d HETERO:<comma-separated_devices_list>\" format to specify HETERO plugin. "
                                             "The demo will look for a suitable plugin for a specified device. Default value is \"CPU\".";
@@ -50,6 +51,7 @@ DEFINE_string(m_fd, "", face_detection_model_message);
 DEFINE_string(m_hp, "", head_pose_model_message);
 DEFINE_string(m_lm, "", facial_landmarks_model_message);
 DEFINE_string(m_es, "", eye_state_model_message);
+DEFINE_string(m_od, "", object_detect_model_message);
 DEFINE_string(d, "CPU", target_device_message);
 DEFINE_string(d_fd, "CPU", target_device_message_fd);
 DEFINE_string(d_hp, "CPU", target_device_message_hp);

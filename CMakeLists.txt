@@ -30,6 +30,10 @@ set(GLAD_DIR "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/glad")
 set(GLAD_SOURCES "${GLAD_DIR}/src/gl.c")
 include_directories("${GLAD_DIR}/include")
 
+# std_image
+set(STB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/stb")
+include_directories("${STB_DIR}")
+
 # GLFW
 find_package(glfw3 3.4 QUIET)
 if (NOT glfw3_FOUND)
@@ -180,7 +184,7 @@ macro(add_demo)
     endif()
 
     target_link_libraries(${OMZ_DEMO_NAME} PRIVATE ${OpenCV_LIBRARIES} openvino::runtime
-                                                    ${OMZ_DEMO_DEPENDENCIES} utils gflags OpenGL::OpenGL glfw glm)
+                                                    ${OMZ_DEMO_DEPENDENCIES} utils gflags OpenGL::GL glfw glm)
 
     if(UNIX)
         target_link_libraries(${OMZ_DEMO_NAME} PRIVATE pthread)

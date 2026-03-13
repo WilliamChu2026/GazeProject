@@ -3,6 +3,7 @@
 #
 
 set(SHADER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../shaders")
+set(IMAGES_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../images")
 file(GLOB_RECURSE SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
 file(GLOB_RECURSE HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/*.hpp)
 
@@ -20,9 +21,15 @@ target_link_libraries(gaze_estimation_demo PRIVATE ${realsense2_LIBRARY})
 add_custom_target(copy_shaders_target
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${SHADER_DIR}"
-        #"$<TARGET_FILE_DIR:gaze_estimation_demo>/shaders"
-        "${CMAKE_BINARY_DIR}/shaders"
+        "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/shaders"
+        #"${CMAKE_BINARY_DIR}/shaders"
     COMMENT "Copying shaders to output directory for Gaze Demo..."
 )   
-
 add_dependencies(gaze_estimation_demo copy_shaders_target)
+
+add_custom_command(TARGET gaze_estimation_demo POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${IMAGES_DIR}" 
+        "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/images"
+    COMMENT "Copying images to output directory for Gaze Demo..."
+)

@@ -50,10 +50,10 @@ void PointCloudRenderer::init()
     glBindVertexArray(0);
     ///////////////////////////////////////////////////////////
     float vertices[] = {
-        0.5f,  0.5f, 0.0f,  
-        0.5f, -0.5f, 0.0f,  
-        -0.5f, -0.5f, 0.0f,  
-        -0.5f,  0.5f, 0.0f   
+        0.5f,  0.5f, 0.0f, 0.0, 0.0,
+        0.5f, -0.5f, 0.0f, 0.0, 1.0,
+       -0.5f, -0.5f, 0.0f, 1.0, 1.0,   
+       -0.5f,  0.5f, 0.0f, 1.0, 0.0   
     };
 
     unsigned int indices[] = {
@@ -76,9 +76,19 @@ void PointCloudRenderer::init()
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
 
     // 3. 設定頂點屬性指標
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
+
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3 * sizeof(float)));
+
     glBindVertexArray(0);
+
+    // Load the image
+    goodsTexture = ImageTexture::LoadTextureFromFile("images/Goods.png");
+    whiteTexture = ImageTexture::Create(1, 1);
+    uint32_t whiteTextureData = 0xffffffff;
+    whiteTexture.SetData(&whiteTextureData, sizeof(uint32_t));
 }
 
 void PointCloudRenderer::draw_point_cloud(glfw_state& app_state, rs2::points& points)
@@ -205,15 +215,23 @@ void PointCloudRenderer::draw_rack(glfw_state& app_state)
 
     glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(rack.zoffset));
     model = glm::scale(model, glm::vec3(rack.GetTotalWidth(), rack.GetTotalHeight(), 1.0f));
-    glm::vec3 color = glm::vec3(0.6f, 0.8f, 1.f);
+    //glm::vec3 color = glm::vec3(0.6f, 0.8f, 1.f);
 
     meshShader.use();
     meshShader.setMat4("viewProjection", viewProj);
     meshShader.setMat4("model", model);
-    meshShader.setVec3("uColor", color);
+    meshShader.setVec4("uColor", glm::vec4(1.0));
+
+    // Binding the goodsTexture
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, goodsTexture.ID);
+    glUniform1i(glGetUniformLocation(meshShader.ID, "uTexture"), 0);
 
     glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
 
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     for (const Gaze& gaze : peopleGazes)
     {
         float t = (rack.zoffset - gaze.start.z) / gaze.dir.z;
@@ -235,9 +253,11 @@ void PointCloudRenderer::draw_rack(glfw_state& app_state)
 
             model = glm::translate(glm::mat4(1.0f), glm::vec3(quadCenter, rack.zoffset + 0.0001));
             model = glm::scale(model, glm::vec3(rack.slotWidth, rack.slotHeight, 1.0f));
-            color = glm::vec3(1.f, 0.f, 0.f);
             meshShader.setMat4("model", model);
-            meshShader.setVec3("uColor", color);
+            meshShader.setVec4("uColor", glm::vec4(1.0f, 0.f, 0.f, 0.5f));
+
+            glBindTexture(GL_TEXTURE_2D, whiteTexture.ID);
+            glUniform1i(glGetUniformLocation(meshShader.ID, "uTexture"), 0);
 
             glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
         }

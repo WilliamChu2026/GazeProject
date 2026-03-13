@@ -39,9 +39,9 @@ class PointCloudRenderer
 {
 public:
     PointCloudRenderer(float w, float h) : 
-        vbo(0), vao(0), myShader("build/shaders/simple_shader.vert", "build/shaders/simple_shader.frag"),
-        gaze_vbo(0), gaze_vao(0), gazeShader("build/shaders/gaze.vert", "build/shaders/gaze.frag"),
-        mesh_vbo(0), mesh_ebo(0), mesh_vao(0), meshShader("build/shaders/mesh_shader.vert", "build/shaders/mesh_shader.frag"),
+        vbo(0), vao(0), myShader("shaders/simple_shader.vert", "shaders/simple_shader.frag"),
+        gaze_vbo(0), gaze_vao(0), gazeShader("shaders/gaze.vert", "shaders/gaze.frag"),
+        mesh_vbo(0), mesh_ebo(0), mesh_vao(0), meshShader("shaders/mesh_shader.vert", "shaders/mesh_shader.frag"),
         width(w), height(h), rack(), stats((uint32_t)rack.rows, (uint32_t)rack.cols) { }
     ~PointCloudRenderer();
 
@@ -74,4 +74,6 @@ private:
     };
 
     std::vector<Gaze> peopleGazes;
+    ImageTexture goodsTexture;
+    ImageTexture whiteTexture;
 };

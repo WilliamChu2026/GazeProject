@@ -1,8 +1,9 @@
-#pragma once
+﻿#pragma once
 
 #include <librealsense2/rs.hpp>
 
 #include <glad/gl.h>
+
 
 ////////////////////////
 // Image display code //
@@ -17,4 +18,18 @@ private:
     GLuint          _gl_handle = 0;
     rs2_stream      _stream_type = RS2_STREAM_ANY;
     int             _stream_index{};
+};
+
+class ImageTexture
+{
+public:
+    unsigned int ID;         
+    int width, height;       
+    int nrChannels;          
+    std::string path;
+    GLenum format;
+public:
+    void SetData(void* data, uint32_t size);
+    static ImageTexture Create(int width, int height);
+    static ImageTexture LoadTextureFromFile(const char* path);
 };

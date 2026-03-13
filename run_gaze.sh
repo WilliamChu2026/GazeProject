@@ -4,8 +4,12 @@
 # 停用 GStreamer 以確保 OpenCV 優先使用 V4L2 捕捉 RealSense 或 USB Cam
 #export OPENCV_VIDEOIO_PRIORITY_GSTREAMER=0
 
+PROJ_DIR=$(cd "$(dirname "$0")" && pwd)
+
+cd "${PROJ_DIR}/build/intel64/Release"
+
 # --- 模型路徑設定 (建議使用相對路徑或絕對路徑) ---
-MODEL_DIR="models"
+MODEL_DIR="${PROJ_DIR}/models"
 GAZE_M="${MODEL_DIR}/intel/gaze-estimation-adas-0002/FP16/gaze-estimation-adas-0002.xml"
 FD_M="${MODEL_DIR}/intel/face-detection-retail-0005/FP16/face-detection-retail-0005.xml"
 HP_M="${MODEL_DIR}/intel/head-pose-estimation-adas-0001/FP16/head-pose-estimation-adas-0001.xml"
@@ -18,7 +22,7 @@ DEVICE="CPU"  # 可以改成 GPU (如有 iGPU) 或 MYRIAD
 
 echo "Starting Gaze Estimation Demo with Input: $INPUT_SRC ..."
 
-./build/intel64/Release/gaze_estimation_demo \
+.gaze_estimation_demo \
     -d "$DEVICE" \
     -i "$INPUT_SRC" \
     -m "$GAZE_M" \
