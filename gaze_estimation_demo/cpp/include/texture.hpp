@@ -4,6 +4,7 @@
 
 #include <glad/gl.h>
 
+#include <memory>
 
 ////////////////////////
 // Image display code //
@@ -20,7 +21,7 @@ private:
     int             _stream_index{};
 };
 
-class ImageTexture
+class Texture2D
 {
 public:
     unsigned int ID;         
@@ -30,6 +31,6 @@ public:
     GLenum format;
 public:
     void SetData(void* data, uint32_t size);
-    static ImageTexture Create(int width, int height);
-    static ImageTexture LoadTextureFromFile(const char* path);
+    static std::shared_ptr<Texture2D> Create(int width, int height);
+    static std::shared_ptr<Texture2D> LoadTextureFromFile(const char* path);
 };

@@ -1,9 +1,13 @@
 #include "PointCloudRenderer.hpp"
 
+#include "resource_manager.hpp"
+
 #include <librealsense2/rsutil.h>
 
+#define GLM_ENABLE_EXPERIMENTAL
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <glm/gtx/string_cast.hpp>
 
 #include <vector>
 
@@ -83,12 +87,43 @@ void PointCloudRenderer::init()
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3 * sizeof(float)));
 
     glBindVertexArray(0);
+}
 
-    // Load the image
-    goodsTexture = ImageTexture::LoadTextureFromFile("images/Goods.png");
-    whiteTexture = ImageTexture::Create(1, 1);
-    uint32_t whiteTextureData = 0xffffffff;
-    whiteTexture.SetData(&whiteTextureData, sizeof(uint32_t));
+void PointCloudRenderer::update_rack()
+{
+    ResourceManager& rm = ResourceManager::GetInstance();
+    std::shared_ptr<Texture2D> goodsTexture = rm.LoadTexture2D("SquareGoods");
+
+    glm::vec2 camera_offset = glm::vec2(intrinsics.ppx, intrinsics.ppy) - glm::vec2((float)goodsTexture->width / 2.f, (float)goodsTexture->height / 2.f);
+
+    glm::vec2 coords[4] =
+    {
+        {0, 0},
+        {0, goodsTexture->height},
+        {goodsTexture->width, 0},
+        {goodsTexture->width, goodsTexture->height}
+    };
+
+    // intrin.ppx, intrin.ppy in screen-space -> (0, 0) in camera-space
+    glm::vec2 transform_corner_point[4];
+    for (int i = 0; i < 4; i++)
+    {
+        glm::vec2 point_prime = coords[i] + camera_offset;
+        float pixel[2] = { point_prime.x, point_prime.y };
+        float point[3];
+        float dist = 1.0f;
+        rs2_deproject_pixel_to_point(point, &intrinsics, pixel, dist);
+
+        //slog::info << "Point " << i << " : " << point[0] << " , " << point[1] << " , " << point[2] << slog::endl;
+        // project to z = 0 in camrea space
+        transform_corner_point[i] = { point[0], point[1] };
+    }
+
+    virtualTotalWidth = (transform_corner_point[3] - transform_corner_point[0]).x;
+    virtualTotalHeight = (transform_corner_point[3] - transform_corner_point[0]).y;
+
+    rack.slotHeight = virtualTotalHeight / rack.rows;
+    rack.slotWidth = rack.slotHeight;
 }
 
 void PointCloudRenderer::draw_point_cloud(glfw_state& app_state, rs2::points& points)
@@ -118,18 +153,20 @@ void PointCloudRenderer::draw_point_cloud(glfw_state& app_state, rs2::points& po
 
     glm::mat4 view = GetView(app_state);
 
-    myShader.use();
-    myShader.setMat4("projection", proj);
-    myShader.setMat4("view", view);
+    ResourceManager& rm = ResourceManager::GetInstance();
+    std::shared_ptr<Shader> myShader = rm.LoadShader("simple_shader");
+    myShader->use();
+    myShader->setMat4("projection", proj);
+    myShader->setMat4("view", view);
 
-    myShader.setFloat("pointSize", width / 640.0f);
+    myShader->setFloat("pointSize", width / 640.0f);
     glEnable(GL_PROGRAM_POINT_SIZE);
 
     glEnable(GL_DEPTH_TEST);
 
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, app_state.tex.get_gl_handle());
-    myShader.setInt("textureSampler", 0);
+    myShader->setInt("textureSampler", 0);
     
     glBindVertexArray(vao);
     glDrawArrays(GL_POINTS, 0, (GLsizei)buffer_data.size());
@@ -144,8 +181,6 @@ void PointCloudRenderer::draw_gaze(glfw_state& app_state, const std::vector<gaze
     peopleGazes.clear();
 
     // Draw gaze
-    auto intrin = depth_frame.get_profile().as<rs2::video_stream_profile>().get_intrinsics();
-
     std::vector<ColorVertex> gazePoints;
     gazePoints.reserve(10 * 2);
 
@@ -159,13 +194,13 @@ void PointCloudRenderer::draw_gaze(glfw_state& app_state, const std::vector<gaze
         float l_pixel[2] = { inferenceResult.leftEyeMidpoint.x, inferenceResult.leftEyeMidpoint.y };
         float l_point[3];
         float l_dist = depth_frame.get_distance(static_cast<int>(l_pixel[0]), static_cast<int>(l_pixel[1]));
-        rs2_deproject_pixel_to_point(l_point, &intrin, l_pixel, l_dist);
+        rs2_deproject_pixel_to_point(l_point, &intrinsics, l_pixel, l_dist);
 
         // C. 將右眼從像素轉為 3D 點
         float r_pixel[2] = { inferenceResult.rightEyeMidpoint.x, inferenceResult.rightEyeMidpoint.y };
         float r_point[3];
         float r_dist = depth_frame.get_distance(static_cast<int>(r_pixel[0]), static_cast<int>(r_pixel[1]));
-        rs2_deproject_pixel_to_point(r_point, &intrin, r_pixel, r_dist);
+        rs2_deproject_pixel_to_point(r_point, &intrinsics, r_pixel, r_dist);
 
         // D. 計算雙眼中心點 (這是視線的起點)
         glm::vec3 midPos((l_point[0] + r_point[0]) * 0.5f, 
@@ -188,9 +223,12 @@ void PointCloudRenderer::draw_gaze(glfw_state& app_state, const std::vector<gaze
         glm::mat4 proj = GetProjection(app_state);
         glm::mat4 view = GetView(app_state);
 
-        gazeShader.use();
-        gazeShader.setMat4("projection", proj);
-        gazeShader.setMat4("view", view);
+        ResourceManager& rm = ResourceManager::GetInstance();
+        std::shared_ptr<Shader> gazeShader = rm.LoadShader("gaze_shader");
+
+        gazeShader->use();
+        gazeShader->setMat4("projection", proj);
+        gazeShader->setMat4("view", view);
 
         glBindBuffer(GL_ARRAY_BUFFER, gaze_vbo);
         glBufferData(GL_ARRAY_BUFFER, gazePoints.size() * sizeof(ColorVertex), gazePoints.data(), GL_DYNAMIC_DRAW);
@@ -201,34 +239,40 @@ void PointCloudRenderer::draw_gaze(glfw_state& app_state, const std::vector<gaze
     }
 }
 
-void PointCloudRenderer::draw_rack(glfw_state& app_state)
+void PointCloudRenderer::draw_rack(glfw_state& app_state,const rs2::video_frame& video_frame, gaze_estimation::ObjectInferenceResults& objectInferenceResults)
 {
-    const float halfW = rack.GetTotalWidth() * 0.5f;
-    const float halfH = rack.GetTotalHeight() * 0.5f;
+    ResourceManager& rm = ResourceManager::GetInstance();
+    std::shared_ptr<Shader> gazeShader = rm.LoadShader("gaze_shader");
+    std::shared_ptr<Shader> meshShader = rm.LoadShader("mesh_shader");
+    std::shared_ptr<Texture2D> goodsTexture = rm.LoadTexture2D("SquareGoods");
+    std::shared_ptr<Texture2D> whiteTexture = rm.LoadTexture2D(Resources::DEFAULT_WHITE);
 
+
+    float halfW = rack.GetTotalWidth() * 0.5f;
+    float halfH = rack.GetTotalHeight() * 0.5f;
+
+    // Drawing the goodsTexture
     glBindVertexArray(mesh_vao);
 
-    meshShader.use();    
+    meshShader->use();    
     glm::mat4 proj = GetProjection(app_state);
     glm::mat4 view = GetView(app_state);
     glm::mat4 viewProj = proj * view; 
 
-    glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(rack.zoffset));
-    model = glm::scale(model, glm::vec3(rack.GetTotalWidth(), rack.GetTotalHeight(), 1.0f));
-    //glm::vec3 color = glm::vec3(0.6f, 0.8f, 1.f);
+    glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(0.0));
+    model = glm::scale(model, glm::vec3(virtualTotalWidth, virtualTotalHeight, 1.0f));
 
-    meshShader.use();
-    meshShader.setMat4("viewProjection", viewProj);
-    meshShader.setMat4("model", model);
-    meshShader.setVec4("uColor", glm::vec4(1.0));
+    meshShader->use();
+    meshShader->setMat4("viewProjection", viewProj);
+    meshShader->setMat4("model", model);
+    meshShader->setVec4("uColor", glm::vec4(1.0));
 
     // Binding the goodsTexture
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, goodsTexture.ID);
-    glUniform1i(glGetUniformLocation(meshShader.ID, "uTexture"), 0);
+    glBindTexture(GL_TEXTURE_2D, goodsTexture->ID);
+    glUniform1i(glGetUniformLocation(meshShader->ID, "uTexture"), 0);
 
     glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
-
 
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -237,6 +281,7 @@ void PointCloudRenderer::draw_rack(glfw_state& app_state)
         float t = (rack.zoffset - gaze.start.z) / gaze.dir.z;
         float xhit = gaze.start.x + t * gaze.dir.x;
         float yhit = gaze.start.y + t * gaze.dir.y;
+        
         if (-halfW <= xhit && xhit <= halfW && -halfH <= yhit && yhit <= halfH)
         {
             int col = static_cast<int>((xhit + halfW) / rack.slotWidth);
@@ -253,13 +298,22 @@ void PointCloudRenderer::draw_rack(glfw_state& app_state)
 
             model = glm::translate(glm::mat4(1.0f), glm::vec3(quadCenter, rack.zoffset + 0.0001));
             model = glm::scale(model, glm::vec3(rack.slotWidth, rack.slotHeight, 1.0f));
-            meshShader.setMat4("model", model);
-            meshShader.setVec4("uColor", glm::vec4(1.0f, 0.f, 0.f, 0.5f));
+            meshShader->setMat4("model", model);
+            meshShader->setVec4("uColor", glm::vec4(1.0f, 0.f, 0.f, 0.5f));
 
-            glBindTexture(GL_TEXTURE_2D, whiteTexture.ID);
-            glUniform1i(glGetUniformLocation(meshShader.ID, "uTexture"), 0);
+            glBindTexture(GL_TEXTURE_2D, whiteTexture->ID);
+            glUniform1i(glGetUniformLocation(meshShader->ID, "uTexture"), 0);
 
             glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
+        }
+        
+        std::vector<gaze_estimation::DetectedObject*> hitObjects = objectInferenceResults.intersect({ xhit, yhit });
+        if (!hitObjects.empty())
+        {
+            for (gaze_estimation::DetectedObject* object : hitObjects)
+            {
+                slog::info << "Hit " << objectInferenceResults.getLabel(object->class_id) << "!" << slog::endl;
+            }
         }
     }
 
@@ -271,6 +325,7 @@ void PointCloudRenderer::draw_rack(glfw_state& app_state)
     linePoints.reserve((rack.rows + rack.cols + 2) * 2);
 
     const glm::vec3 blue(0.0f, 0.0f, 1.0f);
+    const glm::vec3 green(0.0f, 1.0f, 0.0f);
 
     // Horizontal lines
     for (int r = 0; r <= rack.rows; r++)
@@ -288,9 +343,16 @@ void PointCloudRenderer::draw_rack(glfw_state& app_state)
         linePoints.push_back({ glm::vec3(x,  halfH, 0), blue }); // Blue
     }
 
-    gazeShader.use();
-    gazeShader.setMat4("projection", proj);
-    gazeShader.setMat4("view", view);
+    for (auto& object : objectInferenceResults.objects)
+    {
+        linePoints.push_back({ glm::vec3(object.sc_top_left, 0), green }); // Blue
+        linePoints.push_back({ glm::vec3(object.sc_bot_right, 0), green }); // Blue
+
+    }
+
+    gazeShader->use();
+    gazeShader->setMat4("projection", proj);
+    gazeShader->setMat4("view", view);
 
     glBindBuffer(GL_ARRAY_BUFFER, gaze_vbo);
     glBufferData(GL_ARRAY_BUFFER, linePoints.size() * sizeof(ColorVertex), linePoints.data(), GL_DYNAMIC_DRAW);

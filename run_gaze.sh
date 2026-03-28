@@ -15,6 +15,7 @@ FD_M="${MODEL_DIR}/intel/face-detection-retail-0005/FP16/face-detection-retail-0
 HP_M="${MODEL_DIR}/intel/head-pose-estimation-adas-0001/FP16/head-pose-estimation-adas-0001.xml"
 LM_M="${MODEL_DIR}/intel/facial-landmarks-35-adas-0002/FP16/facial-landmarks-35-adas-0002.xml"
 ES_M="${MODEL_DIR}/public/open-closed-eye-0001/FP16/open-closed-eye-0001.xml"
+OD_M="${MODEL_DIR}/public/yolo26n_openvino_model/TEST/yolo26n.xml"
 
 # --- 執行參數 ---
 INPUT_SRC="4" # 攝影機 Index
@@ -30,6 +31,7 @@ echo "Starting Gaze Estimation Demo with Input: $INPUT_SRC ..."
     -m_hp "$HP_M" \
     -m_lm "$LM_M" \
     -m_es "$ES_M" \
+    -m_od "$OD_M" \
 
     # 如果要存檔，可以取消下面這行的註釋
     # -o ~/Downloads/output_gaze.avi

@@ -1,15 +1,18 @@
 #pragma once
 
+#include "shader.hpp"
+#include "texture.hpp"
+#include "face_inference_results.hpp"
+#include "object_inference_results.hpp"
+#include "rack.hpp"
+#include "Statistics.hpp"
+
 #include <librealsense2/rs.hpp>
+#include <librealsense2/rsutil.h>
 
 #include <glm/glm.hpp>
 #include <glad/gl.h>
 
-#include "shader.hpp"
-#include "texture.hpp"
-#include "face_inference_results.hpp"
-#include "rack.hpp"
-#include "Statistics.hpp"
 
 // Struct for managing rotation of pointcloud view
 struct glfw_state {
@@ -39,16 +42,19 @@ class PointCloudRenderer
 {
 public:
     PointCloudRenderer(float w, float h) : 
-        vbo(0), vao(0), myShader("shaders/simple_shader.vert", "shaders/simple_shader.frag"),
-        gaze_vbo(0), gaze_vao(0), gazeShader("shaders/gaze.vert", "shaders/gaze.frag"),
-        mesh_vbo(0), mesh_ebo(0), mesh_vao(0), meshShader("shaders/mesh_shader.vert", "shaders/mesh_shader.frag"),
+        vbo(0), vao(0),
+        gaze_vbo(0), gaze_vao(0),
+        mesh_vbo(0), mesh_ebo(0), mesh_vao(0),
         width(w), height(h), rack(), stats((uint32_t)rack.rows, (uint32_t)rack.cols) { }
     ~PointCloudRenderer();
 
     void init();
+    void set_intrinsics(const rs2_intrinsics& intrinsics) { this->intrinsics = intrinsics; }
+    void update_rack();
+    
     void draw_point_cloud(glfw_state& app_state, rs2::points& points);
     void draw_gaze(glfw_state& app_state, const std::vector<gaze_estimation::FaceInferenceResults>& faceInferenceResults, const rs2::depth_frame& depth_frame);
-    void draw_rack(glfw_state& app_state);
+    void draw_rack(glfw_state& app_state, const rs2::video_frame& video_frame, gaze_estimation::ObjectInferenceResults& objectInferenceResults);
 
     Statistics& get_stats() { return stats; }
 private:
@@ -56,16 +62,17 @@ private:
     glm::mat4 GetView(glfw_state& app_state); 
 private:
     GLuint vbo, vao;
-    Shader myShader;
     GLuint gaze_vbo, gaze_vao;
-    Shader gazeShader;
     GLuint mesh_vbo, mesh_ebo, mesh_vao;
-    Shader meshShader;
 
     float width, height;
 
     Rack rack;
     Statistics stats;
+    float virtualTotalWidth;
+    float virtualTotalHeight;
+
+    rs2_intrinsics intrinsics{};
 
     struct Gaze
     {
@@ -74,6 +81,4 @@ private:
     };
 
     std::vector<Gaze> peopleGazes;
-    ImageTexture goodsTexture;
-    ImageTexture whiteTexture;
 };

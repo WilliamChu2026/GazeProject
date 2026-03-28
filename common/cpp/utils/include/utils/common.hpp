@@ -177,8 +177,20 @@ inline void logBasicModelInfo(const std::shared_ptr<ov::Model>& model) {
     }
 
     slog::info << "\tOutputs: " << slog::endl;
-    for (const ov::Output<ov::Node>& output : outputs) {
+    for (ov::Output<ov::Node>& output : outputs) {
         const std::string name = output.get_any_name();
+        //std::string name;
+        //const auto& names = output.get_names();
+        //if (!names.empty()) {
+        //    // Use the first available tensor name
+        //    name = *names.begin();
+        //}
+        //else {
+        //    // Fallback: Use the name of the node that produced this output
+        //    // This prevents the '!get_names().empty()' crash
+        //    name = output.get_node()->get_friendly_name();
+        //    output.set_names({ name });
+        //}
         const ov::element::Type type = output.get_element_type();
         const ov::PartialShape shape = output.get_partial_shape();
         const ov::Layout layout = ov::layout::get_layout(output);

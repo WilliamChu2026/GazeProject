@@ -14,7 +14,7 @@ set "FD_M=%MODEL_DIR%\intel\face-detection-retail-0005\FP16\face-detection-retai
 set "HP_M=%MODEL_DIR%\intel\head-pose-estimation-adas-0001\FP16\head-pose-estimation-adas-0001.xml"
 set "LM_M=%MODEL_DIR%\intel\facial-landmarks-35-adas-0002\FP16\facial-landmarks-35-adas-0002.xml"
 set "ES_M=%MODEL_DIR%\public\open-closed-eye-0001\FP16\open-closed-eye-0001.xml"
-set "OD_M=%MODEL_DIR%\public\yolo26n_openvino_model\FP32\yolo26n.xml"
+set "OD_M=%MODEL_DIR%\public\yolo26n_openvino_model\TEST\yolo26n.xml"
 
 :: --- Execution Parameters ---
 set "INPUT_SRC=4"

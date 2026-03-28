@@ -40,6 +40,7 @@ public:
 
     void infer();
 
+    ov::InferRequest getInfer() const { return infer_request; }
 private:
     std::string modelPath;
     std::string modelType;

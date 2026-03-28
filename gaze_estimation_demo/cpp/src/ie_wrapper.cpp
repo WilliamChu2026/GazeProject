@@ -34,7 +34,7 @@ void IEWrapper::setExecPart() {
         input_tensors_dims_info[layerName] = layerDims;
         if (layerDims.size() == 4) {
             ppp.input(layerName).tensor().
-                set_element_type(ov::element::u8).
+                set_element_type(ov::element::f32).
                 set_layout({ "NCHW" });
         }
         else if (layerDims.size() == 2) {
@@ -50,7 +50,15 @@ void IEWrapper::setExecPart() {
     // set map of output tensor name -- tensor dimension pairs
     ov::OutputVector outputs = model->outputs();
     for (size_t i = 0; i < outputs.size(); i++) {
+
         std::string layerName = outputs[i].get_any_name();
+        //std::string layerName;
+        //const auto& layerNames = outputs[i].get_names();
+        //if (!layerNames.empty()) 
+        //    layerName = *layerNames.begin();
+        //else
+        //    layerName = outputs[i].get_node()->get_friendly_name();
+        
         ov::Shape layerDims = outputs[i].get_shape();
         output_tensors_dims_info[layerName] = layerDims;
         ppp.output(layerName).tensor().set_element_type(ov::element::f32);

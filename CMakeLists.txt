@@ -67,6 +67,15 @@ if (NOT glm_FOUND)
 endif()
 set_target_properties(glm PROPERTIES FOLDER "Dependencies")
 
+#YAML
+set(YAML_CPP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/yaml-cpp")
+
+set(YAML_CPP_BUILD_TESTS OFF CACHE BOOL "Disable yaml-cpp tests")
+set(YAML_CPP_BUILD_TOOLS OFF CACHE BOOL "Disable yaml-cpp tools")
+set(YAML_CPP_BUILD_CONTRIB OFF CACHE BOOL "Disable yaml-cpp contrib")
+
+add_subdirectory(${YAML_CPP_DIR})
+
 
 option(ENABLE_PYTHON "Whether to build extension modules for Python demos" OFF)
 option(MULTICHANNEL_DEMO_USE_TBB "Use TBB-based threading in multichannel demos" OFF)
@@ -184,7 +193,7 @@ macro(add_demo)
     endif()
 
     target_link_libraries(${OMZ_DEMO_NAME} PRIVATE ${OpenCV_LIBRARIES} openvino::runtime
-                                                    ${OMZ_DEMO_DEPENDENCIES} utils gflags OpenGL::GL glfw glm)
+                                                    ${OMZ_DEMO_DEPENDENCIES} utils gflags OpenGL::GL glfw glm yaml-cpp)
 
     if(UNIX)
         target_link_libraries(${OMZ_DEMO_NAME} PRIVATE pthread)
@@ -217,6 +226,8 @@ file(GLOB samples_dirs RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} *)
 # skip building of unnecessary subdirectories
 list(REMOVE_ITEM samples_dirs common thirdparty multi_channel_common)
 add_demos_to_build(${samples_dirs})
+
+add_subdirectory(sqlite_project)
 
 if(ENABLE_PYTHON)
     find_package(PythonInterp 3.6 REQUIRED)

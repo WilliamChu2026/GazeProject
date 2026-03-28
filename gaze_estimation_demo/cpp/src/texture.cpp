@@ -3,6 +3,7 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
+
 void texture::upload(const rs2::video_frame& frame)
 {
     if (!frame) return;
@@ -45,23 +46,23 @@ void texture::upload(const rs2::video_frame& frame)
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
-void ImageTexture::SetData(void* data, uint32_t size)
+void Texture2D::SetData(void* data, uint32_t size)
 {
     glTextureSubImage2D(ID, 0, 0, 0, width, height, format, GL_UNSIGNED_BYTE, data);
 }
 
-ImageTexture ImageTexture::Create(int width, int height)
+std::shared_ptr<Texture2D> Texture2D::Create(int width, int height)
 {
-    ImageTexture tex;
-    tex.width = width;
-    tex.height = height;
-    tex.format = GL_RGBA;
-    tex.nrChannels = 4; // RGBA
+    std::shared_ptr<Texture2D> tex = std::make_shared<Texture2D>();
+    tex->width = width;
+    tex->height = height;
+    tex->format = GL_RGBA;
+    tex->nrChannels = 4; // RGBA
 
-    glGenTextures(1, &tex.ID);
-    glBindTexture(GL_TEXTURE_2D, tex.ID);
+    glGenTextures(1, &tex->ID);
+    glBindTexture(GL_TEXTURE_2D, tex->ID);
 
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, tex.format, GL_UNSIGNED_BYTE, nullptr);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, tex->format, GL_UNSIGNED_BYTE, nullptr);
 
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -70,28 +71,28 @@ ImageTexture ImageTexture::Create(int width, int height)
 }
 
 
-ImageTexture ImageTexture::LoadTextureFromFile(const char* path)
+std::shared_ptr<Texture2D> Texture2D::LoadTextureFromFile(const char* path)
 {
-    ImageTexture texture;
-    texture.path = path;
+    std::shared_ptr<Texture2D> texture = std::make_shared<Texture2D>();
+    texture->path = path;
 
     // 1. 生成纹理 ID
-    glGenTextures(1, &texture.ID);
+    glGenTextures(1, &texture->ID);
 
     stbi_set_flip_vertically_on_load(true);
-    unsigned char* data = stbi_load(path, &texture.width, &texture.height, &texture.nrChannels, 0);
+    unsigned char* data = stbi_load(path, &texture->width, &texture->height, &texture->nrChannels, 0);
 
     if (data)
     {
-        if (texture.nrChannels == 1)      texture.format = GL_RED;
-        else if (texture.nrChannels == 3) texture.format = GL_RGB;
-        else if (texture.nrChannels == 4) texture.format = GL_RGBA;
+        if (texture->nrChannels == 1)      texture->format = GL_RED;
+        else if (texture->nrChannels == 3) texture->format = GL_RGB;
+        else if (texture->nrChannels == 4) texture->format = GL_RGBA;
 
         // 3. 绑定并配置纹理
-        glBindTexture(GL_TEXTURE_2D, texture.ID);
+        glBindTexture(GL_TEXTURE_2D, texture->ID);
 
         // 将内存数据上传到 GPU (VRAM)
-        glTexImage2D(GL_TEXTURE_2D, 0, texture.format, texture.width, texture.height, 0, texture.format, GL_UNSIGNED_BYTE, data);
+        glTexImage2D(GL_TEXTURE_2D, 0, texture->format, texture->width, texture->height, 0, texture->format, GL_UNSIGNED_BYTE, data);
         glGenerateMipmap(GL_TEXTURE_2D);
 
         // 4. 设置环绕和过滤方式（防止图片缩放时模糊或出现黑边）

@@ -47,11 +47,13 @@
 #include "landmarks_estimator.hpp"
 #include "eye_state_estimator.hpp"
 #include "gaze_estimator.hpp"
+#include "object_detector.hpp"
 #include "results_marker.hpp"
 #include "utils.hpp"
 
 #include "gaze_estimation_demo.hpp"
 #include "PointCloudRenderer.hpp"
+#include "resource_manager.hpp"
 
 using namespace gaze_estimation;
 
@@ -179,6 +181,8 @@ int main(int argc, char* argv[]) {
         glfwMakeContextCurrent(window);
 
         int version = gladLoadGL(glfwGetProcAddress);
+        // Important!! Init only after gl makes context!
+        ResourceManager::Init();
 
         // Successfully loaded OpenGL
         printf("Loaded OpenGL %d.%d\n", GLAD_VERSION_MAJOR(version), GLAD_VERSION_MINOR(version));
@@ -217,110 +221,7 @@ int main(int argc, char* argv[]) {
         LandmarksEstimator landmarksEstimator(core, FLAGS_m_lm, FLAGS_d_lm);
         EyeStateEstimator eyeStateEstimator(core, FLAGS_m_es, FLAGS_d_es);
         GazeEstimator gazeEstimator(core, FLAGS_m, FLAGS_d);
-
-
-
-        auto model = core.read_model(FLAGS_m_od);
-
-        ov::CompiledModel compiled_model = core.compile_model(model, "AUTO");
-        ov::InferRequest infer_request = compiled_model.create_infer_request();
-        ///////////////////////////////////////////
-        // 取得輸入節點資訊
-        //ov::Output<const ov::Node> input = compiled_model.input();
-        //
-        //// 1. 取得維度 (Shape)
-        //ov::Shape shape = input.get_shape();
-        //// 對於 YOLO 可能是 {1, 3, 640, 640}
-        //
-        //// 2. 取得資料型別 (Element Type)
-        //ov::element::Type type = input.get_element_type();
-        //// 會回傳 f32, f16 或 u8
-        //
-        //// 3. 取得名稱 (Name)
-        //std::string name = input.get_any_name();
-        //
-        //std::cout << "Model Input Name: " << name << std::endl;
-        //std::cout << "Model Input Shape: " << shape.to_string() << std::endl;
-        //std::cout << "Model Input Type: " << type.get_type_name() << std::endl;
-        ///////////////////////////////////////////
-
-        cv::Mat frame = cv::imread("images/SquareGoods.png");
-        if (frame.empty()) {
-            std::cerr << "Could not open shelf.png" << std::endl;
-            return -1;
-        }
-
-        // 記住原始比例，稍後要把座標畫回去
-        float scale_x = (float)frame.cols / 640.0f;
-        float scale_y = (float)frame.rows / 640.0f;
-
-        // YOLO 需要 640x640, BGR 轉 RGB
-        cv::Mat input_img;
-        cv::resize(frame, input_img, cv::Size(640, 640));
-        cv::cvtColor(input_img, input_img, cv::COLOR_BGR2RGB);
-
-        // 正規化並轉為 Float32 (因為你的 API Input 是 f32)
-        input_img.convertTo(input_img, CV_32F, 1.0 / 255.0);
-
-        // ---- 3. 設定輸入 Tensor ----
-        // Shape: [1, 640, 640, 3] -> 由於是 NHWC 還是 NCHW 取決於模型轉換設定
-        // 通常 Ultralytics 轉換出來的 OpenVINO 模型期望是 [1, 3, 640, 640]
-        // 這裡我們手動調整記憶體排布為 NCHW
-        float* input_data = (float*)input_img.data;
-        //ov::Tensor input_tensor(ov::element::f32, { 1, 3, 640, 640 });
-        ov::Tensor input_tensor = infer_request.get_input_tensor();
-
-        float* tensor_data = input_tensor.data<float>();
-
-        // 簡單的 HWC 轉 CHW 邏輯
-        for (int c = 0; c < 3; ++c) {
-            for (int h = 0; h < 640; ++h) {
-                for (int w = 0; w < 640; ++w) {
-                    tensor_data[c * 640 * 640 + h * 640 + w] = input_data[h * 640 * 3 + w * 3 + c];
-                }
-            }
-        }
-        infer_request.set_input_tensor(input_tensor);
-
-        // ---- 4. 執行推論 ----
-        infer_request.infer();
-
-        // ---- 5. 解析輸出 (Shape: 1, 300, 6) ----
-        auto output = infer_request.get_output_tensor();
-        const float* detections = output.data<const float>();
-
-        for (int i = 0; i < 300; ++i) {
-            const float* row = detections + (i * 6);
-            float x_min = row[0];
-            float y_min = row[1];
-            float x_max = row[2];
-            float y_max = row[3];
-            float score = row[4];
-            int class_id = (int)row[5];
-
-            // 只顯示信心值高於 0.5 的物體
-            if (score > 0.2f) {
-                // 將 640x640 的座標還原回原始圖片尺寸
-                int left = (int)(x_min * scale_x);
-                int top = (int)(y_min * scale_y);
-                int right = (int)(x_max * scale_x);
-                int bottom = (int)(y_max * scale_y);
-
-                // 畫框與標籤
-                cv::rectangle(frame, cv::Point(left, top), cv::Point(right, bottom), cv::Scalar(0, 255, 0), 2);
-                std::string label = "ID " + std::to_string(class_id) + ": " + std::to_string(score).substr(0, 4);
-                cv::putText(frame, label, cv::Point(left, top - 10), cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 255, 0), 2);
-
-                std::cout << "Detected Class " << class_id << " at [" << left << ", " << top << "] Score: " << score << std::endl;
-            }
-        }
-
-        // ---- 6. 顯示結果 ----
-        cv::imshow("YOLO26n OpenVINO Detection", frame);
-        cv::waitKey(0);
-
-
-
+        ObjectDetector objectDetector(core, FLAGS_m_od, "CPU");
 
         // Put pointers to all estimators in an array so that they could be processed uniformly in a loop
         BaseEstimator* estimators[] = {&headPoseEstimator, &landmarksEstimator, &eyeStateEstimator, &gazeEstimator};
@@ -352,7 +253,7 @@ int main(int argc, char* argv[]) {
         //cfg.enable_stream(RS2_STREAM_INFRARED, 1, w, h, RS2_FORMAT_Y8, 30); // 8 bit格式左紅外線影像 30fps
         //cfg.enable_stream(RS2_STREAM_INFRARED, 2, w, h, RS2_FORMAT_Y8, 30); // 8 bit格式右紅外線影像
         // Start streaming with default recommended configuration
-        pipe.start(cfg);
+        auto profile = pipe.start(cfg);
 
         // Define two align objects. One will be used to align
         // to depth viewport and the other to color.
@@ -361,11 +262,23 @@ int main(int argc, char* argv[]) {
         rs2::align align_to_depth(RS2_STREAM_DEPTH);
         rs2::align align_to_color(RS2_STREAM_COLOR);
 
-        //cv::Mat frame = cap->read();
         // Obtain the first frame to initialize related objects.
         rs2::frameset frameset = pipe.wait_for_frames();
-        cv::Mat first_frame(cv::Size(w, h), CV_8UC3, (void*)frameset.get_color_frame().get_data(), cv::Mat::AUTO_STEP);
+        rs2::video_frame goods_color_frame = frameset.get_color_frame();
 
+        
+        cv::Mat frame = cv::imread(ResourceManager::GetInstance().LoadTexture2D("SquareGoods")->path.c_str());
+        if (frame.empty()) {
+            std::cerr << "Could not open shelf.png" << std::endl;
+            return -1;
+        }
+
+        ObjectInferenceResults objectInferenceResults = objectDetector.detect(frame, goods_color_frame);
+        pc_renderer.set_intrinsics(
+            profile.get_stream(RS2_STREAM_COLOR).as<rs2::video_stream_profile>().get_intrinsics());
+        pc_renderer.update_rack();
+
+        cv::Mat first_frame(cv::Size(w, h), CV_8UC3, (void*)goods_color_frame.get_data(), cv::Mat::AUTO_STEP);
         LazyVideoWriter videoWriter{FLAGS_o, 30.0, FLAGS_limit};
         cv::Size graphSize{first_frame.cols / 4, 60};
         Presenter presenter(FLAGS_u, first_frame.rows - graphSize.height - 10, graphSize);
@@ -446,7 +359,7 @@ int main(int argc, char* argv[]) {
             // Draw the pointcloud
             pc_renderer.draw_point_cloud(app_state, points);
             pc_renderer.draw_gaze(app_state, inferenceResults, depth);
-            pc_renderer.draw_rack(app_state);
+            pc_renderer.draw_rack(app_state, goods_color_frame, objectInferenceResults);
 
             pc_renderer.get_stats().showHeatMap("Gaze Heatmap Statistics");
 
@@ -484,6 +397,7 @@ int main(int argc, char* argv[]) {
         } 
 
         glfwTerminate();
+        ResourceManager::Shutdown();
 
         slog::info << "Metrics report:" << slog::endl;
         metrics.logTotal();
